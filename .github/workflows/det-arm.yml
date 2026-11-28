@@ -1,0 +1,22 @@
+# Детермінізм TQOS на ARM (безкоштовний раннер публічного репозиторію). Код береться з приватного Tqos3 ключем «лише читання»
+# (секрет TQOS3_DEPLOY_KEY); у журнал — лише хеші. Сам код і дані сюди не публікуються.
+name: det-arm
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: '17 4 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: architectgs/Tqos3
+          ssh-key: ${{ secrets.TQOS3_DEPLOY_KEY }}
+          sparse-checkout: "src/tqos_cm9.c\nsrc/tqos_cm5_sq.h\nsrc/tqos_logicnet.c\nsrc/tqos_logicnet.h\ntools/det_check.sh\ntests/det"
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: tools/det_check.sh "$RUNNER_TEMP/det" 2>/dev/null > out.txt; cat out.txt
+      - run: diff out.txt tests/det/ref_aarch64.txt && echo "ARM (GitHub) == ARM (Oracle) бит в бит"

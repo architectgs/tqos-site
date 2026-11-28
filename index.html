@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TQOS — веер углов</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:44em;margin:2em auto;padding:0 1em;color:#222}h1{margin-bottom:.2em}small{color:#777}input,select,button{font:inherit;padding:.3em}input{width:60%}pre{background:#f4f4f4;padding:1em;white-space:pre-wrap;border-radius:6px}#st{font-size:.9em;color:#555}</style>
+</head><body>
+<h1>TQOS — веер углов</h1>
+<p>Сжатая база знаний (Википедия, ConceptNet, WordNet) с доступом к любой статье без распаковки всего архива.<br>
+<small>Эта страница — зеркало. Данные не хранятся здесь: запросы идут к шлюзу сети.</small></p>
+<p id="st">Шлюз: проверка…</p>
+<form id="f"><select id="s"><option>en_text</option><option>ru_text</option></select>
+<input id="k" placeholder="Cat"> <button>Найти</button></form>
+<pre id="o"></pre>
+<script>
+const GATES = ['https://tqos-gate.andreygs111.workers.dev'];   // шлюзы по порядку; первый живой — используется
+let G = null;
+(async () => {
+  for (const g of GATES) {
+    try { const r = await fetch(g + '/health'); if (r.ok) { const h = await r.json(); G = g; st.textContent = 'Шлюз: работает · статей в индексе: ' + h.index_rows; break; } } catch (e) {}
+  }
+  if (!G) st.textContent = 'Шлюз: недоступен';
+})();
+f.onsubmit = async e => {
+  e.preventDefault(); if (!G) return;
+  const r = await fetch(G + '/find?stage=' + s.value + '&key=' + encodeURIComponent(k.value.trim()));
+  o.textContent = JSON.stringify(await r.json(), null, 1);
+};
+</script>
+</body></html>

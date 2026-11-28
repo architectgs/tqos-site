@@ -1,0 +1,26 @@
+# Сторож TQOS: кожні 30 хв читає публічний /hb/status воркера tqos-gate. Прогін падає (і GitHub надсилає лист власнику), якщо
+# пульсу сервера немає > 30 хв або вільного диска < 8 %. Упалі служби — лише попередження в журналі (не падіння).
+name: watch
+on:
+  schedule: [{ cron: '*/30 * * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  hb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: |
+          s=$(curl -fsS --retry 3 https://tqos-gate.andreygs111.workers.dev/hb/status) || { echo "Cloudflare tqos-gate не відповідає"; exit 1; }
+          echo "$s"
+          python3 - "$s" <<'PY'
+          import json, sys
+          n = {x['node']: x for x in json.loads(sys.argv[1])['nodes']}
+          o = n.get('oracle'); bad = []
+          if not o: bad.append('пульсу oracle немає')
+          else:
+              if o['age_s'] > 1800: bad.append(f"oracle мовчить {o['age_s'] // 60} хв")
+              if (o['disk_free_min_pct'] or 100) < 8: bad.append(f"диск: вільно {o['disk_free_min_pct']} %")
+              if o['failed']: print(f"::warning::упалих служб tqos-*: {o['failed']}")
+          print('OK' if not bad else 'ТРИВОГА: ' + '; '.join(bad)); sys.exit(1 if bad else 0)
+          PY
